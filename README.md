@@ -79,7 +79,8 @@ pytest -q
 - **手动触发**：在 Actions 页面选择 `Daily Update & Deploy GitHub Pages` → `Run workflow`。
 - **推送触发**：推送到 `main` 分支时也会运行一次并发布。
 - **流程**：安装依赖 → 运行测试 → `python run.py daily` 刷新行情并生成 `outputs/index.html` → 上传 `outputs/` → 部署到 GitHub Pages。
-- 首次发布时，工作流会通过 `actions/configure-pages` 尝试开启 Pages（Source = GitHub Actions）；若仓库设置中 Pages 尚未启用，可在 `Settings → Pages` 确认 Source 为 `GitHub Actions`。
+- 首次发布前需一次性开启 Pages：进入 `Settings → Pages → Build and deployment → Source`，选择 **GitHub Actions**。未开启时工作流仍会完成行情刷新、指标计算和测试，只跳过发布步骤；开启后重新运行工作流（或等待下一次定时触发）即可上线。
+- 若未开启 Pages，可在 Actions 页面选择 `Daily Update & Deploy GitHub Pages` → `Run workflow` 手动触发发布。
 - `data/` 中的缓存会随仓库提交，用于断网 / 数据源异常时回退；每次运行会重新抓取前复权日线，避免复权口径漂移。
 
 ## 数据与口径
