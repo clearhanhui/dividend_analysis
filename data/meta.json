@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-12-28T21:11:47",
+  "refresh_requested": true,
+  "is_stale": false,
+  "failed_codes": [],
+  "codes": {
+    "511260": {
+      "state": "refreshed",
+      "error": null,
+      "code": "511260",
+      "name": "十年国债ETF",
+      "source": "tencent.qfq",
+      "fetched_at": "2026-12-28T21:11:45",
+      "rows": 2267,
+      "start": "2017-08-24",
+      "end": "2026-12-28",
+      "issues": {
+        "bad_date": 0,
+        "bad_close": 0,
+        "bad_ohlc": 0,
+        "bad_volume": 0,
+        "duplicate_dates": 0
+      }
+    },
+    "515450": {
+      "state": "refreshed",
+      "error": null,
+      "code": "515450",
+      "name": "红利低波50ETF",
+      "source": "tencent.qfq",
+      "fetched_at": "2026-12-28T21:11:45",
+      "rows": 1661,
+      "start": "2020-02-26",
+      "end": "2026-12-28",
+      "issues": {
+        "bad_date": 0,
+        "bad_close": 0,
+        "bad_ohlc": 0,
+        "bad_volume": 0,
+        "duplicate_dates": 0
+      }
+    },
+    "513650": {
+      "state": "refreshed",
+      "error": null,
+      "code": "513650",
+      "name": "标普500ETF",
+      "source": "tencent.qfq",
+      "fetched_at": "2026-12-28T21:11:46",
+      "rows": 906,
+      "start": "2023-04-04",
+      "end": "2026-12-28",
+      "issues": {
+        "bad_date": 0,
+        "bad_close": 0,
+        "bad_ohlc": 0,
+        "bad_volume": 0,
+        "duplicate_dates": 0
+      }
+    },
+    "512890": {
+      "state": "refreshed",
+      "error": null,
+      "code": "512890",
+      "name": "红利低波ETF",
+      "source": "tencent.qfq",
+      "fetched_at": "2026-12-28T21:11:47",
+      "rows": 1925,
+      "start": "2019-01-18",
+      "end": "2026-12-28",
+      "issues": {
+        "bad_date": 0,
+        "bad_close": 0,
+        "bad_ohlc": 0,
+        "bad_volume": 0,
+        "duplicate_dates": 0
+      }
+    },
+    "515080": {
+      "state": "refreshed",
+      "error": null,
+      "code": "515080",
+      "name": "中证红利ETF",
+      "source": "tencent.qfq",
+      "fetched_at": "2026-12-28T21:11:47",
+      "rows": 1697,
+      "start": "2019-12-27",
+      "end": "2026-12-28",
+      "issues": {
+        "bad_date": 0,
+        "bad_close": 0,
+        "bad_ohlc": 0,
+        "bad_volume": 0,
+        "duplicate_dates": 0
+      }
+    }
+  },
+  "common_rows": 906,
+  "common_start": "2023-04-04",
+  "common_end": "2026-12-28"
+}

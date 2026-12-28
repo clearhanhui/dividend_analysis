@@ -1,0 +1,1051 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dividend_strategy · 每日信号看板</title>
+<style>
+  :root {
+    --bg: #f2f5f8;
+    --card: #ffffff;
+    --ink: #132235;
+    --muted: #667085;
+    --line: #e3e9f0;
+    --navy: #163a5f;
+    --blue: #3867d6;
+    --red: #c0392b;
+    --green: #1e8449;
+    --amber: #d68910;
+    --purple: #7d3c98;
+    --slate: #34495e;
+    --shadow: 0 10px 30px rgba(20, 45, 75, 0.07);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 0 24px; }
+  .topbar {
+    background: linear-gradient(135deg, #0f2238 0%, #173b5e 62%, #1d4b72 100%);
+    color: #fff;
+    padding: 26px 0 30px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  .topbar-inner { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+  .eyebrow { font-size: 11px; letter-spacing: .18em; color: rgba(255,255,255,.58); font-weight: 700; margin-bottom: 6px; }
+  h1 { margin: 0; font-size: 29px; line-height: 1.25; font-weight: 750; letter-spacing: .01em; }
+  .sub { margin: 9px 0 0; color: rgba(255,255,255,.72); font-size: 13px; max-width: 900px; }
+  .selector-box { min-width: 440px; }
+  .selector-label { font-size: 11px; letter-spacing: .08em; color: rgba(255,255,255,.62); margin-bottom: 7px; font-weight: 700; }
+  .selector { display: flex; gap: 6px; padding: 5px; border-radius: 14px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.13); }
+  .cand-btn {
+    flex: 1; min-width: 124px; border: 0; border-radius: 10px; padding: 9px 11px 8px;
+    background: transparent; color: rgba(255,255,255,.76); cursor: pointer; text-align: left;
+    transition: background .16s ease, color .16s ease, transform .16s ease;
+    font-family: inherit;
+  }
+  .cand-btn:hover { background: rgba(255,255,255,.10); color: #fff; }
+  .cand-btn.active { background: #fff; color: #12283e; box-shadow: 0 5px 16px rgba(0,0,0,.16); }
+  .cand-btn .code { display: block; font-size: 13px; font-weight: 750; letter-spacing: .01em; }
+  .cand-btn .name { display: block; font-size: 11px; margin-top: 2px; opacity: .72; white-space: nowrap; }
+  main { padding: 24px 0 36px; }
+  .section { margin-bottom: 24px; }
+  .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+  .section-head h2 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 750; }
+  .section-head .section-sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; border: 1px solid transparent; white-space: nowrap; }
+  .pill.neutral { background: #eef3f8; color: #3f5873; border-color: #dce6f0; }
+  .pill.red { background: #fbeceb; color: #a93226; border-color: #f4d4d0; }
+  .pill.green { background: #e9f5ee; color: #196f3d; border-color: #cfe8d8; }
+  .pill.blue { background: #eaf0fb; color: #2c55b2; border-color: #d4e0f8; }
+  .pill.amber { background: #fdf3df; color: #93620b; border-color: #f5dfb2; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 13px; }
+  .kpi {
+    background: var(--card); border-radius: 14px; padding: 14px 16px 13px;
+    box-shadow: var(--shadow); border: 1px solid rgba(205, 216, 228, .55);
+    min-height: 104px;
+  }
+  .kpi .label { color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: .02em; }
+  .kpi .value { font-size: 23px; line-height: 1.3; font-weight: 760; margin-top: 5px; font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
+  .kpi .value.dual { font-size: 17px; line-height: 1.5; font-weight: 700; }
+  .kpi .value.dual span { display: block; white-space: nowrap; }
+  .kpi .sub { color: var(--muted); font-size: 11.5px; margin-top: 4px; line-height: 1.4; }
+  .tone-red { color: var(--red); }
+  .tone-green { color: var(--green); }
+  .tone-blue { color: var(--blue); }
+  .tone-amber { color: var(--amber); }
+  .tone-purple { color: var(--purple); }
+  .tone-slate { color: var(--slate); }
+  .tone-navy { color: var(--navy); }
+  .panel {
+    background: var(--card); border-radius: 16px; padding: 18px 20px 16px;
+    box-shadow: var(--shadow); border: 1px solid rgba(205, 216, 228, .55);
+    margin-top: 14px;
+  }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 4px; }
+  .panel-title { margin: 0; font-size: 15px; font-weight: 730; }
+  .panel-note { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; color: var(--muted); font-size: 11.5px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .swatch { width: 16px; height: 0; border-top-width: 2.5px; border-top-style: solid; display: inline-block; }
+  .swatch.dash { border-top-style: dashed; }
+  .swatch.dot { border-top-style: dotted; }
+  .swatch.block { width: 13px; height: 10px; border: 0; border-radius: 3px; }
+  .band-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+  .chip { background: #f5f8fb; border: 1px solid #e1e8f0; color: #40566f; border-radius: 9px; padding: 6px 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .chip b { color: var(--ink); font-weight: 700; }
+  .timebar { margin: 10px 0 4px; padding: 9px 12px 7px; background: #f7f9fc; border: 1px solid #e1e8f0; border-radius: 12px; }
+  .timebar-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .timebar-label { font-size: 11.5px; color: var(--muted); font-weight: 650; }
+  .range-presets { display: inline-flex; gap: 3px; padding: 2px; border-radius: 8px; background: #e8eef5; }
+  .range-btn {
+    border: 0; background: transparent; color: #4c6077; font-family: inherit; font-size: 11.5px;
+    font-weight: 650; padding: 4px 9px; border-radius: 6px; cursor: pointer; transition: background .14s ease, color .14s ease;
+  }
+  .range-btn:hover { color: #1c3a5e; }
+  .range-btn.active { background: #fff; color: #163a5f; box-shadow: 0 1px 4px rgba(20, 45, 75, .12); }
+  .range-readout { margin-left: auto; font-size: 11.5px; color: #40566f; font-variant-numeric: tabular-nums; }
+  .range-slider { position: relative; height: 24px; margin-top: 3px; }
+  .range-track { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 999px; background: #dce5ef; }
+  .range-fill { position: absolute; top: 0; height: 100%; border-radius: 999px; background: #5b8def; }
+  .range-slider input[type="range"] {
+    position: absolute; left: 0; top: 0; width: 100%; height: 24px; margin: 0; padding: 0;
+    background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none;
+  }
+  .range-slider input[type="range"]:focus { outline: none; }
+  .range-slider input[type="range"]::-webkit-slider-runnable-track { height: 4px; background: transparent; border: 0; }
+  .range-slider input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; pointer-events: auto; width: 16px; height: 16px; margin-top: -6px;
+    border-radius: 50%; background: #fff; border: 2px solid #3867d6; box-shadow: 0 1px 4px rgba(20, 45, 75, .25); cursor: grab;
+  }
+  .range-slider input[type="range"]::-webkit-slider-thumb:active { cursor: grabbing; }
+  .range-slider input[type="range"]::-moz-range-track { height: 4px; background: transparent; border: 0; }
+  .range-slider input[type="range"]::-moz-range-thumb {
+    pointer-events: auto; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+    border: 2px solid #3867d6; box-shadow: 0 1px 4px rgba(20, 45, 75, .25); cursor: grab;
+  }
+  .range-bounds { display: flex; justify-content: space-between; margin-top: -3px; font-size: 10.5px; color: #7a8797; font-variant-numeric: tabular-nums; }
+  .chart-wrap { position: relative; margin-top: 6px; }
+  .chart-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .svg-title { font-size: 12.5px; font-weight: 700; fill: #20364e; }
+  .svg-tick { font-size: 10.5px; fill: #7a8797; font-variant-numeric: tabular-nums; }
+  .svg-grid { stroke: #dfe6ee; stroke-width: 1; }
+  .svg-axis { stroke: #b9c4d1; stroke-width: 1; }
+  .svg-label { font-size: 11px; fill: #44546a; font-weight: 650; }
+  .svg-endlabel { font-size: 12px; font-weight: 750; }
+  .tooltip {
+    position: fixed; display: none; pointer-events: none; z-index: 99;
+    background: rgba(14, 32, 51, .96); color: #fff; border-radius: 10px;
+    padding: 10px 12px; font-size: 12px; line-height: 1.62; box-shadow: 0 12px 30px rgba(0,0,0,.22);
+    max-width: 300px; backdrop-filter: blur(4px);
+  }
+  .tooltip .tt-date { font-weight: 750; margin-bottom: 3px; color: #dbe9f7; }
+  .tooltip .tt-row { display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
+  .tooltip .tt-row span:last-child { font-variant-numeric: tabular-nums; font-weight: 650; }
+  .table-wrap { overflow-x: auto; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 650; font-size: 11.5px; padding: 9px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; background: #fbfcfe; }
+  td { padding: 9px 10px; border-bottom: 1px solid #edf1f6; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  th.num, td.num { text-align: right; }
+  td.pos { color: var(--red); font-weight: 650; }
+  td.neg { color: var(--green); font-weight: 650; }
+  .status-tag { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; }
+  .status-tag.open { background: #e9f5ee; color: #196f3d; }
+  .status-tag.closed { background: #eef3f8; color: #4c6077; }
+  .grid-two { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 14px; margin-top: 14px; }
+  .grid-two.ma-grid { grid-template-columns: 1fr; }
+  .subpanel { background: var(--card); border-radius: 16px; padding: 16px 18px 12px; box-shadow: var(--shadow); border: 1px solid rgba(205, 216, 228, .55); }
+  .subpanel h3 { margin: 0 0 8px; font-size: 14px; font-weight: 730; }
+  .bottom-note { color: var(--muted); font-size: 11.5px; margin: 10px 2px 0; line-height: 1.65; }
+  footer { color: #7b8897; font-size: 11.5px; line-height: 1.7; padding: 4px 2px 0; }
+  .footer-line { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; border-top: 1px solid #dce4ed; padding-top: 14px; }
+  @media (max-width: 1180px) {
+    .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 860px) {
+    .wrap { padding: 0 16px; }
+    .topbar { padding: 20px 0 22px; }
+    h1 { font-size: 23px; }
+    .selector-box { width: 100%; min-width: 0; }
+    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-two { grid-template-columns: 1fr; }
+    .panel { padding: 15px 13px 12px; }
+  }
+  @media (max-width: 520px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .cand-btn { min-width: 0; padding: 8px 10px; }
+    .cand-btn .name { font-size: 10.5px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div>
+      <div class="eyebrow">DIVIDEND STRATEGY · DAILY MONITOR</div>
+      <h1>dividend_strategy · 每日信号看板</h1>
+      <p class="sub" id="meta-subtitle"></p>
+    </div>
+    <div class="selector-box">
+      <div class="selector-label" id="selector-label">红利标的（切换后下方全部曲线与指标同步更新）</div>
+      <div class="selector" id="candidate-buttons" role="group" aria-label="红利标的切换"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="section" aria-labelledby="ratio-heading">
+    <div class="section-head">
+      <div>
+        <h2 id="ratio-heading"><span id="ratio-cand-title"></span> / 标普500ETF · 相对强弱</h2>
+        <p class="section-sub" id="ratio-section-sub"></p>
+      </div>
+      <span class="pill neutral" id="ratio-state-badge"></span>
+    </div>
+    <div class="kpi-grid" id="ratio-kpis"></div>
+    <div class="band-row" id="ratio-band-chips"></div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">强弱比值曲线与波动通道</div>
+          <div class="panel-note" id="ratio-panel-note"></div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="border-color:#c0392b"></span>强弱比值（红利 / 标普）</span>
+          <span class="legend-item"><span class="swatch" style="border-color:#34495e"></span><span id="ratio-legend-ma">MA10</span></span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(91,141,239,.22)"></span>±1σ 通道</span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(240,183,90,.22)"></span>±2σ 通道</span>
+          <span class="legend-item"><span class="swatch dash" style="border-color:#3867d6"></span>通道边界</span>
+        </div>
+      </div>
+      <div class="timebar">
+        <div class="timebar-head">
+          <span class="timebar-label">时间轴（拖动两侧手柄可选任意历史区间）</span>
+          <div class="range-presets" id="ratio-presets" role="group" aria-label="强弱比值时间范围">
+            <button type="button" class="range-btn" data-range="1y">近 1 年</button>
+            <button type="button" class="range-btn" data-range="3y">近 3 年</button>
+            <button type="button" class="range-btn" data-range="all">全部</button>
+          </div>
+          <span class="range-readout" id="ratio-range-readout"></span>
+        </div>
+        <div class="range-slider">
+          <div class="range-track"><div class="range-fill" id="ratio-range-fill"></div></div>
+          <input type="range" id="ratio-range-start" step="1" aria-label="强弱比值起始日期">
+          <input type="range" id="ratio-range-end" step="1" aria-label="强弱比值结束日期">
+        </div>
+        <div class="range-bounds"><span id="ratio-bound-start"></span><span id="ratio-bound-end"></span></div>
+      </div>
+      <div class="chart-wrap" id="ratio-chart"></div>
+    </div>
+
+    <div class="grid-two">
+      <div class="subpanel">
+        <h3>多周期强弱（截至 <span id="ratio-horizon-end"></span>）</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>周期</th><th>起点</th><th class="num">标普500</th><th class="num">红利</th><th class="num">收益差</th><th class="num">收益率比值（红利/标普）</th><th>相对占优</th>
+              </tr>
+            </thead>
+            <tbody id="ratio-horizons-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="subpanel">
+        <h3>相对强弱读数说明</h3>
+        <div id="ratio-notes" style="font-size:12.5px;color:#4b5d72;line-height:1.85"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="madev-heading">
+    <div class="section-head">
+      <div>
+        <h2 id="madev-heading"><span id="madev-cand-title"></span> · MA60 偏离度指标</h2>
+        <p class="section-sub" id="madev-section-sub"></p>
+      </div>
+      <span class="pill neutral" id="madev-state-badge"></span>
+    </div>
+    <div class="kpi-grid" id="madev-kpis"></div>
+    <div class="band-row" id="madev-band-chips"></div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">价格 / MA60 与偏离度（T 日收盘出信号，T+1 开盘执行）</div>
+          <div class="panel-note" id="madev-panel-note"></div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch" style="border-color:#163a5f"></span>收盘价</span>
+          <span class="legend-item"><span class="swatch" style="border-color:#d68910"></span>MA60</span>
+          <span class="legend-item"><span class="swatch" style="border-color:#5b8def"></span>偏离度 MA10</span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(192,57,43,.75)"></span>买入信号（收盘）</span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(30,132,73,.75)"></span>卖出信号（收盘）</span>
+          <span class="legend-item"><span class="swatch dash" style="border-color:#c0392b"></span>-5% 买入线</span>
+          <span class="legend-item"><span class="swatch dash" style="border-color:#1e8449"></span>+7% 卖出线</span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(91,141,239,.20)"></span>偏离度 ±1σ 通道</span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(240,183,90,.18)"></span>偏离度 ±2σ 通道</span>
+          <span class="legend-item"><span class="swatch dash" style="border-color:#6c8ebf"></span>252日均值 / 边界</span>
+        </div>
+      </div>
+      <div class="timebar">
+        <div class="timebar-head">
+          <span class="timebar-label">时间轴（拖动两侧手柄可选任意历史区间）</span>
+          <div class="range-presets" id="madev-presets" role="group" aria-label="MA60 偏离度时间范围">
+            <button type="button" class="range-btn" data-range="1y">近 1 年</button>
+            <button type="button" class="range-btn" data-range="3y">近 3 年</button>
+            <button type="button" class="range-btn" data-range="all">全部</button>
+          </div>
+          <span class="range-readout" id="madev-range-readout"></span>
+        </div>
+        <div class="range-slider">
+          <div class="range-track"><div class="range-fill" id="madev-range-fill"></div></div>
+          <input type="range" id="madev-range-start" step="1" aria-label="MA60 偏离度起始日期">
+          <input type="range" id="madev-range-end" step="1" aria-label="MA60 偏离度结束日期">
+        </div>
+        <div class="range-bounds"><span id="madev-bound-start"></span><span id="madev-bound-end"></span></div>
+      </div>
+      <div class="chart-wrap" id="madev-chart"></div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-line">
+      <div id="footer-meta"></div>
+    </div>
+  </footer>
+</main>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const DATA = __DASHBOARD_DATA_JSON__;
+const CANDIDATE_ORDER = Array.isArray(DATA.meta.candidates) ? DATA.meta.candidates : [DATA.meta.primary, DATA.meta.backup];
+const initialCode = new URLSearchParams(window.location.search).get("code");
+let selected = CANDIDATE_ORDER.includes(initialCode) ? initialCode : DATA.meta.primary;
+const rangeState = {
+  ratio: { preset: "1y", start: null, end: null },
+  madev: { preset: "1y", start: null, end: null },
+};
+
+const $ = (id) => document.getElementById(id);
+const fmtNum = (v, d = 3) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : Number(v).toFixed(d);
+const fmtSigned = (v, d = 2) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : (Number(v) > 0 ? "+" : "") + Number(v).toFixed(d);
+const fmtPct = (v, d = 2, sign = true) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : (sign && Number(v) > 0 ? "+" : "") + Number(v).toFixed(d) + "%";
+const fmtPP = (v, d = 2) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : (Number(v) > 0 ? "+" : "") + Number(v).toFixed(d) + "pp";
+const toneClass = (v) => Number(v) > 0 ? "tone-red" : (Number(v) < 0 ? "tone-green" : "tone-navy");
+const cellTone = (v) => Number(v) > 0 ? "pos" : (Number(v) < 0 ? "neg" : "");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (ch) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch]));
+
+function clampRange(start, end, n) {
+  start = Math.max(0, Math.min(n - 1, Math.round(start)));
+  end = Math.max(0, Math.min(n - 1, Math.round(end)));
+  if (start > end) { const tmp = start; start = end; end = tmp; }
+  return { start, end };
+}
+function resolveRange(state, n) {
+  if (n <= 1) return { start: 0, end: Math.max(0, n - 1) };
+  if (state.preset === "1y") return { start: Math.max(0, n - 1 - 252), end: n - 1 };
+  if (state.preset === "3y") return { start: Math.max(0, n - 1 - 756), end: n - 1 };
+  if (state.preset === "all") return { start: 0, end: n - 1 };
+  return clampRange(state.start ?? 0, state.end ?? n - 1, n);
+}
+function updateTimebar(kind, dates, range) {
+  const n = dates.length;
+  const state = rangeState[kind];
+  $(`${kind}-presets`).querySelectorAll(".range-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.range === state.preset);
+  });
+  const startEl = $(`${kind}-range-start`), endEl = $(`${kind}-range-end`);
+  startEl.min = 0; startEl.max = n - 1; startEl.value = range.start;
+  endEl.min = 0; endEl.max = n - 1; endEl.value = range.end;
+  startEl.style.zIndex = (range.start > n - 1 - 25) ? "5" : "3";
+  endEl.style.zIndex = "4";
+  const pct = n > 1 ? 100 / (n - 1) : 100;
+  $(`${kind}-range-fill`).style.left = `${(range.start * pct).toFixed(3)}%`;
+  $(`${kind}-range-fill`).style.width = `${Math.max(0, (range.end - range.start) * pct).toFixed(3)}%`;
+  $(`${kind}-range-readout`).textContent = `${dates[range.start]} ~ ${dates[range.end]} · ${range.end - range.start + 1} 个交易日`;
+  $(`${kind}-bound-start`).textContent = `最早 ${dates[0]}`;
+  $(`${kind}-bound-end`).textContent = `最新 ${dates[n - 1]}`;
+}
+function bindTimebar(kind, rerender) {
+  $(`${kind}-presets`).querySelectorAll(".range-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      rangeState[kind].preset = btn.dataset.range;
+      rerender();
+    });
+  });
+  const startEl = $(`${kind}-range-start`), endEl = $(`${kind}-range-end`);
+  const onSlide = (which) => {
+    const n = Number(startEl.max) + 1;
+    let s = Number(startEl.value), e = Number(endEl.value);
+    const gap = Math.min(10, Math.max(1, n - 1));
+    if (which === "start") s = Math.min(s, e - gap);
+    else e = Math.max(e, s + gap);
+    const r = clampRange(s, e, n);
+    rangeState[kind].preset = "custom";
+    rangeState[kind].start = r.start;
+    rangeState[kind].end = r.end;
+    rerender();
+  };
+  startEl.addEventListener("input", () => onSlide("start"));
+  endEl.addEventListener("input", () => onSlide("end"));
+}
+
+function renderSelector() {
+  const wrap = $("candidate-buttons");
+  wrap.innerHTML = CANDIDATE_ORDER.map((code) => {
+    const c = DATA.candidates[code];
+    const active = code === selected ? " active" : "";
+    return `<button type="button" class="cand-btn${active}" data-code="${code}" aria-pressed="${code === selected}">
+      <span class="code">${code}</span>
+      <span class="name">${esc(c.name)}</span>
+    </button>`;
+  }).join("");
+  wrap.querySelectorAll(".cand-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (selected === btn.dataset.code) return;
+      selected = btn.dataset.code;
+      if (rangeState.ratio.preset === "custom") rangeState.ratio.preset = "1y";
+      if (rangeState.madev.preset === "custom") rangeState.madev.preset = "1y";
+      renderAll();
+    });
+  });
+}
+
+function renderMeta() {
+  const m = DATA.meta;
+  const gen = (m.generated_at || "").replace("T", " ");
+  $("meta-subtitle").textContent = `数据截至 ${m.data_end} ｜ 生成时间 ${gen} ｜ 每个交易日 21:05 自动更新并缓存到本地 ｜ 默认 ${m.primary}，可切换 ${CANDIDATE_ORDER.slice(1).join(" / ")}`;
+  $("footer-meta").textContent = `数据源：腾讯前复权日线（含分红再投资） · 本页为本地缓存生成的静态看板，仅为规则展示，不构成投资建议。`;
+}
+
+function renderRatio() {
+  const c = DATA.candidates[selected];
+  const r = c.ratio;
+  const l = r.latest;
+  const meta = DATA.meta;
+  const candLabel = `${c.code} ${c.name}`;
+  $("ratio-cand-title").textContent = candLabel;
+  $("ratio-section-sub").textContent = `顶部读数按最近 ${l.window_trading_days} 个交易日（${l.window_start} ~ ${l.window_end}）｜ 比值 = 红利累计收益 / 标普500累计收益，所选区间起点 = 1.000 ｜ 下方时间轴可查看历史区间`;
+
+  const badge = $("ratio-state-badge");
+  let badgeCls = "neutral";
+  if (String(l.strength_state).includes("标普500相对强势")) badgeCls = "red";
+  else if (String(l.strength_state).includes("红利低波相对强势")) badgeCls = "green";
+  badge.className = `pill ${badgeCls}`;
+  badge.textContent = l.strength_state;
+
+  const kpis = [
+    { label: "最新强弱比值（红利/标普）", value: fmtNum(l.ratio_end, 3), sub: `较起点 ${fmtPct(l.ratio_change_pct)}`, tone: "tone-red" },
+    {
+      label: "区间收益（标普 / 红利）",
+      valueHtml: `<span class="tone-red">标普 ${fmtPct(l.sp_return_pct)}</span><span class="tone-green">红利 ${fmtPct(l.div_return_pct)}</span>`,
+      dual: true,
+      sub: `${l.window_start} ~ ${l.window_end}`,
+    },
+    { label: "相对收益差（标普 − 红利）", value: fmtPP(l.return_diff_pp), sub: "正值 = 标普500更强", tone: toneClass(l.return_diff_pp) },
+    { label: "Z 分数", value: fmtSigned(l.zscore, 2), sub: `相对 ${l.band_window} 日均值`, tone: Math.abs(Number(l.zscore)) >= 1 ? "tone-amber" : "tone-navy" },
+    { label: "一年区间位置", value: `${fmtNum(l.range_position_pct, 1)}%`, sub: `${fmtNum(l.range_low, 3)} ~ ${fmtNum(l.range_high, 3)}`, tone: "tone-blue" },
+    { label: `${l.vol_long_window}日年化相对波动`, value: fmtPct(l.vol_long_pct, 2, false), sub: `${l.vol_short_window}日 ${fmtPct(l.vol_short_pct, 2, false)}`, tone: "tone-purple" },
+  ];
+  $("ratio-kpis").innerHTML = kpis.map((k) => `
+    <div class="kpi">
+      <div class="label">${esc(k.label)}</div>
+      <div class="value ${k.dual ? "dual" : ""} ${k.dual ? "" : (k.tone || "")}">${k.valueHtml || esc(k.value)}</div>
+      <div class="sub">${esc(k.sub || "")}</div>
+    </div>`).join("");
+
+  const chips = [
+    [`252日均值`, fmtNum(l.band_mean, 3)],
+    [`±1σ 通道`, `${fmtNum(l.band_lower, 3)} ~ ${fmtNum(l.band_upper, 3)}`],
+    [`±2σ 通道`, `${fmtNum(l.band_2sigma_lower, 3)} ~ ${fmtNum(l.band_2sigma_upper, 3)}`],
+    [`252日区间`, `${fmtNum(l.range_low, 3)} ~ ${fmtNum(l.range_high, 3)}`],
+    [`MA${l.ratio_ma_window}`, fmtNum(l.ratio_ma, 3)],
+    [`20日 / 60日收益差`, `${fmtPP(l.rel_short_pp)} / ${fmtPP(l.rel_long_pp)}`],
+    [`滚动分位`, `${fmtNum(l.percentile_window_pct, 1)}%`],
+  ];
+  $("ratio-band-chips").innerHTML = chips.map(([a, b]) => `<span class="chip">${esc(a)}：<b>${esc(b)}</b></span>`).join("");
+
+  const view = getRatioView(c);
+  const vs = view.s;
+  const vEnd = vs.ratio[vs.ratio.length - 1];
+  $("ratio-panel-note").textContent = `强弱比值（红利 / 标普）｜ 252 日滚动均值 ±1σ / ±2σ 通道 ｜ 所选区间起点 = 1.000，区间末值 ${fmtNum(vEnd, 3)}（${vs.dates[0]} ~ ${vs.dates[vs.dates.length - 1]}）`;
+  updateTimebar("ratio", r.series.dates, view.range);
+  $("ratio-chart").innerHTML = ratioSvg(c, view);
+  attachRatioHover(c, view);
+  $("ratio-legend-ma").textContent = `MA${l.ratio_ma_window}`;
+
+  $("ratio-horizon-end").textContent = l.window_end;
+  $("ratio-horizons-body").innerHTML = r.horizons.map((h) => `
+    <tr>
+      <td>${h.window_days} 日</td>
+      <td>${esc(h.start_date)}</td>
+      <td class="num ${cellTone(h.sp_return_pct)}">${fmtPct(h.sp_return_pct)}</td>
+      <td class="num ${cellTone(h.div_return_pct)}">${fmtPct(h.div_return_pct)}</td>
+      <td class="num ${cellTone(h.return_diff_pp)}">${fmtPP(h.return_diff_pp)}</td>
+      <td class="num">${fmtNum(h.ratio_multiple, 4)}</td>
+      <td>${esc(h.leader)}</td>
+    </tr>`).join("");
+
+  $("ratio-notes").innerHTML = `
+    <div>· 当前红利腿为 <b>${esc(c.code)} ${esc(c.name)}</b>，与 513650 标普500ETF 的复权累计收益对比；比值 = 红利累计收益 / 标普500累计收益。</div>
+    <div>· 比值上行代表红利相对走强；下行代表标普500相对走强。</div>
+    <div>· 波动范围同时给出 252 日均值 ±1σ 与 ±2σ 通道，以及 252 日高低区间位置。</div>
+    <div>· 最新处于区间 <b>${fmtNum(l.range_position_pct, 1)}%</b> 位置，状态为“<b>${esc(l.strength_state)}</b>”。</div>`;
+}
+
+function renderMaDev() {
+  const c = DATA.candidates[selected];
+  const m = c.ma_dev;
+  const l = m.latest;
+  const r = DATA.meta.rule;
+  const candLabel = `${c.code} ${c.name}`;
+  $("madev-cand-title").textContent = candLabel;
+  $("madev-section-sub").textContent = `MA${r.ma_window} 偏离度：≤ ${r.buy_dev_pct}% 买入 / ≥ +${r.sell_dev_pct}% 卖出，中间维持；初始空仓；T 日收盘出信号，T+1 开盘执行；策略占组合 ${r.portfolio_share_pct}%`;
+  $("madev-panel-note").textContent = `收盘 ${fmtNum(l.close, 3)} ｜ MA60 ${fmtNum(l.ma60, 3)} ｜ 偏离 ${fmtPct(l.dev_pct)} ｜ 次日开盘：${l.action}`;
+
+  const badge = $("madev-state-badge");
+  let badgeCls = "neutral";
+  if (Number(l.target) >= 0.5) badgeCls = "red";
+  else if (Number(l.held) < 0.5) badgeCls = "green";
+  badge.className = `pill ${badgeCls}`;
+  badge.textContent = `${Number(l.target) >= 0.5 ? "策略满仓" : "策略空仓"} · 组合 ${fmtNum(l.portfolio_target_pct, 0)}%`;
+
+  const kpis = [
+    { label: "收盘价 / MA60", valueHtml: `<span>${fmtNum(l.close, 3)}</span><span class="tone-amber">MA60 ${fmtNum(l.ma60, 3)}</span>`, dual: true, sub: `${l.short_label}` },
+    { label: "当前偏离度 dev", value: fmtPct(l.dev_pct), sub: `买入线 ${fmtPct(l.buy_threshold_pct, 0, false)} / 卖出线 ${fmtPct(l.sell_threshold_pct, 0)}`, tone: Number(l.dev_pct) <= l.buy_threshold_pct ? "tone-red" : (Number(l.dev_pct) >= l.sell_threshold_pct ? "tone-green" : "tone-slate") },
+    { label: "下一交易日开盘动作", value: l.action, sub: `基于 ${l.data_end} 收盘信号`, tone: String(l.action).includes("买入") ? "tone-red" : (String(l.action).includes("卖出") ? "tone-green" : "tone-navy") },
+    { label: "仓位（策略 100% / 组合 50% 折算）", value: `${fmtNum(l.strategy_target_pct, 0)}%`, sub: `对应组合仓位 ${fmtNum(l.portfolio_target_pct, 0)}%`, tone: Number(l.target) >= 0.5 ? "tone-red" : "tone-green" },
+    { label: "最近一次触发", value: l.last_trigger_signal ? `${l.last_trigger_signal}（${fmtPct(l.last_trigger_dev_pct)}）` : "—", sub: l.last_trigger_date ? `${l.last_trigger_date} 收盘触发` : "暂无触发", tone: l.last_trigger_signal === "买入" ? "tone-red" : "tone-green" },
+    { label: "策略目标 / 当前持有（袖套内）", value: `${fmtNum(l.strategy_target_pct, 0)}% / ${fmtNum(l.strategy_held_pct, 0)}%`, sub: `组合目标 ${fmtNum(l.portfolio_target_pct, 0)}% · 当前 ${fmtNum(l.portfolio_held_pct, 0)}%`, tone: "tone-blue" },
+  ];
+  $("madev-kpis").innerHTML = kpis.map((k) => `
+    <div class="kpi">
+      <div class="label">${esc(k.label)}</div>
+      <div class="value ${k.dual ? "dual" : ""} ${k.dual ? "" : (k.tone || "")}" ${k.value && String(k.value).length > 9 ? 'style="font-size:18px"' : ""}>${k.valueHtml || esc(k.value)}</div>
+      <div class="sub">${esc(k.sub || "")}</div>
+    </div>`).join("");
+
+  const distBuy = l.dev_pct === null ? null : Number(l.dev_pct) - Number(l.buy_threshold_pct);
+  const distSell = l.dev_pct === null ? null : Number(l.sell_threshold_pct) - Number(l.dev_pct);
+  const chips = [
+    [`当前状态`, l.target >= 0.5 ? "满仓持有中" : "空仓等待"],
+    [`买入线 / 卖出线`, `${fmtPct(l.buy_threshold_pct, 0, false)} / ${fmtPct(l.sell_threshold_pct, 0)}`],
+    [`距买入线（上方为正）`, distBuy === null ? "—" : `${fmtSigned(distBuy, 2)}pp`],
+    [`距卖出线（下方为正）`, distSell === null ? "—" : `${fmtSigned(distSell, 2)}pp`],
+    [`最近触发日`, l.last_trigger_date || "—"],
+    [`当前持有 → 次日目标`, `${fmtNum(l.strategy_held_pct, 0)}% → ${fmtNum(l.strategy_target_pct, 0)}%（组合 ${fmtNum(l.portfolio_held_pct, 0)}% → ${fmtNum(l.portfolio_target_pct, 0)}%）`],
+    [`偏离度 252 日均值`, l.dev_band_mean === null || l.dev_band_mean === undefined ? "—" : `${fmtNum(l.dev_band_mean, 2)}%`],
+    [`偏离度 ±1σ 通道`, l.dev_band_mean === null || l.dev_band_mean === undefined ? "—" : `${fmtNum(l.dev_band_lower, 2)}% ~ ${fmtNum(l.dev_band_upper, 2)}%`],
+    [`偏离度 ±2σ 通道`, l.dev_band_mean === null || l.dev_band_mean === undefined ? "—" : `${fmtNum(l.dev_band_2sigma_lower, 2)}% ~ ${fmtNum(l.dev_band_2sigma_upper, 2)}%`],
+  ];
+  $("madev-band-chips").innerHTML = chips.map(([a, b]) => `<span class="chip">${esc(a)}：<b>${esc(b)}</b></span>`).join("");
+
+  const view = getMaDevView(c);
+  updateTimebar("madev", m.series.dates, view.range);
+  $("madev-chart").innerHTML = maDevSvg(c, view);
+  attachMaDevHover(c, view);
+}
+
+/* ==================== SVG chart helpers ==================== */
+const VBW = 1180;
+function extent(arrays) {
+  let mn = Infinity, mx = -Infinity;
+  for (const arr of arrays) {
+    for (const v of arr) {
+      if (v !== null && v !== undefined && Number.isFinite(Number(v))) {
+        mn = Math.min(mn, Number(v));
+        mx = Math.max(mx, Number(v));
+      }
+    }
+  }
+  if (!Number.isFinite(mn) || !Number.isFinite(mx)) return [0, 1];
+  return [mn, mx];
+}
+function padDomain(dom, ratio = 0.06, minSpan = 0.01) {
+  let [mn, mx] = dom;
+  if (mx - mn < minSpan) { const mid = (mx + mn) / 2; mn = mid - minSpan / 2; mx = mid + minSpan / 2; }
+  const p = (mx - mn) * ratio;
+  return [mn - p, mx + p];
+}
+function volDomain(arr, ratio = 0.08, minSpan = 5) {
+  const d = padDomain(extent([arr, [0]]), ratio, minSpan);
+  d[0] = Math.max(0, d[0]);
+  return d;
+}
+function xScale(i, n, L, plotW) {
+  return n > 1 ? L + (i / (n - 1)) * plotW : L + plotW / 2;
+}
+function linePath(arr, xFn, yFn, L, plotW, n) {
+  let d = "", open = false;
+  for (let i = 0; i < n; i++) {
+    const v = arr[i];
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) { open = false; continue; }
+    const px = xFn(i), py = yFn(Number(v));
+    d += `${open ? "L" : "M"}${px.toFixed(2)},${py.toFixed(2)} `;
+    open = true;
+  }
+  return d.trim();
+}
+function areaBetweenPath(upper, lower, xFn, yFn, n) {
+  let d = "", open = false;
+  for (let i = 0; i < n; i++) {
+    const u = upper[i], l = lower[i];
+    if (u === null || l === null || !Number.isFinite(Number(u)) || !Number.isFinite(Number(l))) { open = false; continue; }
+    const px = xFn(i);
+    d += `${open ? "L" : "M"}${px.toFixed(2)},${yFn(Number(u)).toFixed(2)} `;
+    open = true;
+  }
+  if (!open) return "";
+  for (let i = n - 1; i >= 0; i--) {
+    const l = lower[i];
+    if (l === null || !Number.isFinite(Number(l))) continue;
+    d += `L${xFn(i).toFixed(2)},${yFn(Number(l)).toFixed(2)} `;
+  }
+  return d + "Z";
+}
+function areaFromZeroPath(arr, xFn, yFn, yZero, n) {
+  let d = "", started = false, lastX = null;
+  for (let i = 0; i < n; i++) {
+    const v = arr[i];
+    if (v === null || v === undefined || !Number.isFinite(Number(v))) continue;
+    const px = xFn(i), py = yFn(Number(v));
+    d += `${started ? "L" : "M"}${px.toFixed(2)},${py.toFixed(2)} `;
+    started = true; lastX = px;
+  }
+  if (!started) return "";
+  const firstX = xFn(0), endX = lastX;
+  return `${d}L${endX.toFixed(2)},${yZero.toFixed(2)} L${firstX.toFixed(2)},${yZero.toFixed(2)} Z`;
+}
+function gridAndTicks(top, height, L, plotW, yFn, dom, digits = 3) {
+  const ticks = [];
+  const count = 4;
+  for (let k = 0; k < count; k++) {
+    const v = dom[0] + (dom[1] - dom[0]) * (k / (count - 1));
+    ticks.push(v);
+  }
+  let out = "";
+  for (const v of ticks) {
+    const y = yFn(v);
+    out += `<line class="svg-grid" x1="${L}" y1="${y.toFixed(2)}" x2="${(L + plotW).toFixed(2)}" y2="${y.toFixed(2)}"/>`;
+    out += `<text class="svg-tick" x="${(L - 9).toFixed(2)}" y="${(y + 4).toFixed(2)}" text-anchor="end">${v.toFixed(digits)}</text>`;
+  }
+  out += `<line class="svg-axis" x1="${L}" y1="${(top + height).toFixed(2)}" x2="${(L + plotW).toFixed(2)}" y2="${(top + height).toFixed(2)}"/>`;
+  out += `<line class="svg-axis" x1="${L}" y1="${top}" x2="${L}" y2="${(top + height).toFixed(2)}"/>`;
+  return out;
+}
+function xAxisLabels(dates, xFn, H, L, plotW, count = 6) {
+  const n = dates.length;
+  const idxs = new Set();
+  for (let k = 0; k < count; k++) idxs.add(Math.round((n - 1) * k / (count - 1)));
+  let out = "";
+  for (const i of [...idxs].sort((a, b) => a - b)) {
+    const x = xFn(i);
+    const label = String(dates[i] || "").slice(0, 7);
+    out += `<line class="svg-grid" x1="${x.toFixed(2)}" y1="${(H - 25).toFixed(2)}" x2="${x.toFixed(2)}" y2="${(H - 18).toFixed(2)}"/>`;
+    out += `<text class="svg-tick" x="${x.toFixed(2)}" y="${(H - 5).toFixed(2)}" text-anchor="middle">${esc(label)}</text>`;
+  }
+  return out;
+}
+function latestLabel(x, y, text, color) {
+  return `<text class="svg-endlabel" x="${(x + 9).toFixed(2)}" y="${(y + 4).toFixed(2)}" fill="${color}">${esc(text)}</text>`;
+}
+function crosshairMarkup(ids, L, top, bottom, plotW) {
+  return `<rect id="${ids.hit}" x="${L}" y="${top}" width="${plotW}" height="${bottom - top}" fill="transparent" pointer-events="all" style="cursor:crosshair"/>`;
+}
+
+function getRatioView(cand) {
+  const full = cand.ratio.series;
+  const allDates = full.dates, nAll = allDates.length;
+  const range = resolveRange(rangeState.ratio, nAll);
+  const maWindow = cand.ratio.latest.ratio_ma_window;
+  const maKey = `ma${maWindow}`;
+  const base = Number(full.ratio[range.start]);
+  const scale = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Number(v) / base;
+  const cut = (arr, doScale = false) => arr.slice(range.start, range.end + 1).map((v) => doScale ? scale(v) : v);
+  const s = {
+    dates: allDates.slice(range.start, range.end + 1),
+    ratio: cut(full.ratio, true),
+    [maKey]: cut(full[maKey], true),
+    band_mean: cut(full.band_mean, true),
+    band_upper: cut(full.band_upper, true),
+    band_lower: cut(full.band_lower, true),
+    band_2sigma_upper: cut(full.band_2sigma_upper, true),
+    band_2sigma_lower: cut(full.band_2sigma_lower, true),
+    rel20: cut(full.rel20, false),
+    rel60: cut(full.rel60, false),
+    vol60: cut(full.vol60, false),
+  };
+  return { s, range, allDates, maWindow, maKey };
+}
+
+function getMaDevView(cand) {
+  const full = cand.ma_dev.series;
+  const allDates = full.dates, nAll = allDates.length;
+  const range = resolveRange(rangeState.madev, nAll);
+  const s = { dates: allDates.slice(range.start, range.end + 1) };
+  for (const key of ["close", "ma60", "dev", "dev_ma10", "dev_mean", "dev_band_upper", "dev_band_lower", "dev_band_2sigma_upper", "dev_band_2sigma_lower", "target", "held", "signal"]) {
+    s[key] = full[key].slice(range.start, range.end + 1);
+  }
+  return { s, range, allDates };
+}
+
+function ratioSvg(cand, view) {
+  const s = view.s;
+  const dates = s.dates, n = dates.length;
+  const L = 66, R = 72, T = 42, B = 32;
+  const plotW = VBW - L - R;
+  const p1H = 160, gap = 52, p2H = 160, p3H = 150;
+  const y1 = T, y2 = y1 + p1H + gap, y3 = y2 + p2H + gap;
+  const H = y3 + p3H + B;
+  const xFn = (i) => xScale(i, n, L, plotW);
+  const maArr = s[view.maKey] || [];
+
+  // Panel 1: ratio + bands
+  const dom1 = padDomain(extent([s.ratio, maArr, s.band_2sigma_upper, s.band_2sigma_lower]), 0.05, 0.02);
+  const yFn1 = (v) => y1 + (1 - (v - dom1[0]) / (dom1[1] - dom1[0])) * p1H;
+  let out = `<svg viewBox="0 0 ${VBW} ${H}" role="img" aria-label="红利低波与标普500相对强弱曲线">`;
+  out += `<text class="svg-title" x="${L}" y="${y1 - 16}">强弱比值（红利 / 标普；上升 = 红利低波相对占优）</text>`;
+  out += gridAndTicks(y1, p1H, L, plotW, yFn1, dom1, 3);
+  out += `<path d="${areaBetweenPath(s.band_2sigma_upper, s.band_2sigma_lower, xFn, yFn1, n)}" fill="#f0b75a" opacity="0.10"/>`;
+  out += `<path d="${areaBetweenPath(s.band_upper, s.band_lower, xFn, yFn1, n)}" fill="#5b8def" opacity="0.16"/>`;
+  out += `<path d="${linePath(s.band_2sigma_upper, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#d68910" stroke-width="1.1" stroke-dasharray="6 4" opacity="0.8"/>`;
+  out += `<path d="${linePath(s.band_2sigma_lower, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#d68910" stroke-width="1.1" stroke-dasharray="6 4" opacity="0.8"/>`;
+  out += `<path d="${linePath(s.band_upper, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#6c8ebf" stroke-width="1" stroke-dasharray="3 3" opacity="0.75"/>`;
+  out += `<path d="${linePath(s.band_lower, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#6c8ebf" stroke-width="1" stroke-dasharray="3 3" opacity="0.75"/>`;
+  out += `<path d="${linePath(s.band_mean, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#6c8ebf" stroke-width="1" stroke-dasharray="2 4" opacity="0.85"/>`;
+  if (dom1[0] <= 1 && dom1[1] >= 1) {
+    const yy = yFn1(1);
+    out += `<line x1="${L}" y1="${yy.toFixed(2)}" x2="${L + plotW}" y2="${yy.toFixed(2)}" stroke="#7f8c8d" stroke-width="1" stroke-dasharray="6 4"/>`;
+  }
+  out += `<path d="${linePath(maArr, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#34495e" stroke-width="1.45"/>`;
+  out += `<path d="${linePath(s.ratio, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#c0392b" stroke-width="2.4"/>`;
+  const lastRatio = s.ratio[n - 1];
+  if (lastRatio !== null) {
+    const lx = xFn(n - 1), ly = yFn1(Number(lastRatio));
+    out += `<circle id="ratio-dot-ratio" cx="${lx}" cy="${ly}" r="4" fill="#c0392b" stroke="#fff" stroke-width="1.4" opacity="0"/>`;
+    out += latestLabel(lx, ly, fmtNum(lastRatio, 3), "#c0392b");
+  }
+
+  // Panel 2: relative spread
+  const dom2 = padDomain(extent([s.rel20, s.rel60, [0]]), 0.10, 4);
+  const yFn2 = (v) => y2 + (1 - (v - dom2[0]) / (dom2[1] - dom2[0])) * p2H;
+  out += `<text class="svg-title" x="${L}" y="${y2 - 16}">滚动相对收益差（标普 − 红利，百分点；正值 = 标普500更强）</text>`;
+  out += gridAndTicks(y2, p2H, L, plotW, yFn2, dom2, 1);
+  const yZero2 = yFn2(0);
+  const barW = Math.max(1.7, plotW / n * 0.72);
+  for (let i = 0; i < n; i++) {
+    const v = s.rel20[i];
+    if (v === null || !Number.isFinite(Number(v))) continue;
+    const x = xFn(i) - barW / 2;
+    const yv = yFn2(Number(v));
+    const top = Math.min(yv, yZero2), h = Math.abs(yv - yZero2);
+    out += `<rect x="${x.toFixed(2)}" y="${top.toFixed(2)}" width="${barW.toFixed(2)}" height="${Math.max(0.5, h).toFixed(2)}" fill="${Number(v) >= 0 ? "#c0392b" : "#1e8449"}" opacity="0.32"/>`;
+  }
+  out += `<line x1="${L}" y1="${yZero2.toFixed(2)}" x2="${L + plotW}" y2="${yZero2.toFixed(2)}" stroke="#7f8c8d" stroke-width="1"/>`;
+  out += `<path d="${linePath(s.rel60, xFn, yFn2, L, plotW, n)}" fill="none" stroke="#163a5f" stroke-width="1.6"/>`;
+  const lastRel = s.rel60[n - 1];
+  if (lastRel !== null) {
+    const lx = xFn(n - 1), ly = yFn2(Number(lastRel));
+    out += `<circle id="ratio-dot-rel" cx="${lx}" cy="${ly}" r="4" fill="#163a5f" stroke="#fff" stroke-width="1.4" opacity="0"/>`;
+    out += latestLabel(lx, ly, fmtPP(lastRel), "#163a5f");
+  }
+
+  // Panel 3: vol
+  const dom3 = volDomain(s.vol60, 0.08, 5);
+  const yFn3 = (v) => y3 + (1 - (v - dom3[0]) / (dom3[1] - dom3[0])) * p3H;
+  out += `<text class="svg-title" x="${L}" y="${y3 - 16}">60日年化相对波动率（%；越高 = 强弱切换越剧烈）</text>`;
+  out += gridAndTicks(y3, p3H, L, plotW, yFn3, dom3, 0);
+  out += `<path d="${areaFromZeroPath(s.vol60, xFn, yFn3, yFn3(dom3[0]), n)}" fill="#7d3c98" opacity="0.10"/>`;
+  const med = median(s.vol60);
+  if (med !== null) {
+    const ymed = yFn3(med);
+    out += `<line x1="${L}" y1="${ymed.toFixed(2)}" x2="${L + plotW}" y2="${ymed.toFixed(2)}" stroke="#8e8e8e" stroke-width="1" stroke-dasharray="5 4"/>`;
+    out += `<text class="svg-tick" x="${(L + plotW - 4).toFixed(2)}" y="${(ymed - 5).toFixed(2)}" text-anchor="end">中位 ${med.toFixed(1)}%</text>`;
+  }
+  out += `<path d="${linePath(s.vol60, xFn, yFn3, L, plotW, n)}" fill="none" stroke="#7d3c98" stroke-width="1.8"/>`;
+  const lastVol = s.vol60[n - 1];
+  if (lastVol !== null) {
+    const lx = xFn(n - 1), ly = yFn3(Number(lastVol));
+    out += `<circle id="ratio-dot-vol" cx="${lx}" cy="${ly}" r="4" fill="#7d3c98" stroke="#fff" stroke-width="1.4" opacity="0"/>`;
+    out += latestLabel(lx, ly, fmtPct(lastVol, 1, false), "#7d3c98");
+  }
+
+  // vertical x grid lines across panels
+  const tickIdxs = new Set();
+  for (let k = 0; k < 6; k++) tickIdxs.add(Math.round((n - 1) * k / 5));
+  for (const i of tickIdxs) {
+    const x = xFn(i);
+    out += `<line x1="${x.toFixed(2)}" y1="${y1}" x2="${x.toFixed(2)}" y2="${y1 + p1H}" stroke="#e9eef4" stroke-width="1"/>`;
+    out += `<line x1="${x.toFixed(2)}" y1="${y2}" x2="${x.toFixed(2)}" y2="${y2 + p2H}" stroke="#e9eef4" stroke-width="1"/>`;
+    out += `<line x1="${x.toFixed(2)}" y1="${y3}" x2="${x.toFixed(2)}" y2="${y3 + p3H}" stroke="#e9eef4" stroke-width="1"/>`;
+  }
+  out += xAxisLabels(dates, xFn, H, L, plotW, 6);
+  out += crosshairMarkup({ line: "ratio-hline", hit: "ratio-hit" }, L, y1, y3 + p3H, plotW);
+  out += `<line id="ratio-cross" x1="0" y1="${y1}" x2="0" y2="${y3 + p3H}" stroke="#22364c" stroke-width="1" stroke-dasharray="4 3" opacity="0"/>`;
+  out += `</svg>`;
+  return out;
+}
+
+function median(arr) {
+  const vals = arr.filter((v) => v !== null && v !== undefined && Number.isFinite(Number(v))).map(Number).sort((a, b) => a - b);
+  if (!vals.length) return null;
+  const mid = Math.floor(vals.length / 2);
+  return vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+}
+
+function attachRatioHover(cand, view) {
+  const wrap = $("ratio-chart");
+  const svg = wrap.querySelector("svg");
+  if (!svg) return;
+  const s = view.s, n = s.dates.length;
+  const L = 66, R = 72, T = 42, B = 32, plotW = VBW - L - R;
+  const p1H = 160, gap = 52, p2H = 160, p3H = 150;
+  const y1 = T, y2 = y1 + p1H + gap, y3 = y2 + p2H + gap, H = y3 + p3H + B;
+  const maWindow = view.maWindow;
+  const maArr = s[view.maKey] || [];
+  const dom1 = padDomain(extent([s.ratio, maArr, s.band_2sigma_upper, s.band_2sigma_lower]), 0.05, 0.02);
+  const dom2 = padDomain(extent([s.rel20, s.rel60, [0]]), 0.10, 4);
+  const dom3 = volDomain(s.vol60, 0.08, 5);
+  const yFn1 = (v) => y1 + (1 - (v - dom1[0]) / (dom1[1] - dom1[0])) * p1H;
+  const yFn2 = (v) => y2 + (1 - (v - dom2[0]) / (dom2[1] - dom2[0])) * p2H;
+  const yFn3 = (v) => y3 + (1 - (v - dom3[0]) / (dom3[1] - dom3[0])) * p3H;
+  const xFn = (i) => xScale(i, n, L, plotW);
+  const cross = svg.querySelector("#ratio-cross");
+  const dotR = svg.querySelector("#ratio-dot-ratio");
+  const dotRel = svg.querySelector("#ratio-dot-rel");
+  const dotVol = svg.querySelector("#ratio-dot-vol");
+  const tip = $("tooltip");
+
+  function move(e) {
+    const rect = svg.getBoundingClientRect();
+    const vx = (e.clientX - rect.left) / rect.width * VBW;
+    let idx = Math.round((vx - L) / plotW * (n - 1));
+    idx = Math.max(0, Math.min(n - 1, idx));
+    const x = xFn(idx);
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("opacity", "1");
+    const rv = s.ratio[idx], relv = s.rel60[idx], volv = s.vol60[idx];
+    if (rv !== null) { dotR.setAttribute("cx", x); dotR.setAttribute("cy", yFn1(Number(rv))); dotR.setAttribute("opacity", "1"); }
+    if (relv !== null) { dotRel.setAttribute("cx", x); dotRel.setAttribute("cy", yFn2(Number(relv))); dotRel.setAttribute("opacity", "1"); }
+    if (volv !== null) { dotVol.setAttribute("cx", x); dotVol.setAttribute("cy", yFn3(Number(volv))); dotVol.setAttribute("opacity", "1"); }
+    const rows = [
+      ["强弱比值（红利 / 标普）", fmtNum(rv, 3)],
+      [`MA${maWindow}`, fmtNum(maArr[idx], 3)],
+      ["±1σ 通道", `${fmtNum(s.band_lower[idx], 3)} ~ ${fmtNum(s.band_upper[idx], 3)}`],
+      ["±2σ 通道", `${fmtNum(s.band_2sigma_lower[idx], 3)} ~ ${fmtNum(s.band_2sigma_upper[idx], 3)}`],
+      ["20日 / 60日收益差", `${fmtPP(s.rel20[idx])} / ${fmtPP(s.rel60[idx])}`],
+      ["60日年化相对波动", fmtPct(s.vol60[idx], 2, false)],
+    ];
+    tip.innerHTML = `<div class="tt-date">${esc(s.dates[idx])}</div>` + rows.map(([a, b]) => `<div class="tt-row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("");
+    tip.style.display = "block";
+    const px = Math.min(window.innerWidth - 315, e.clientX + 14);
+    const py = Math.min(window.innerHeight - 200, e.clientY + 14);
+    tip.style.left = `${Math.max(8, px)}px`;
+    tip.style.top = `${Math.max(8, py)}px`;
+  }
+  function leave() {
+    cross.setAttribute("opacity", "0");
+    dotR.setAttribute("opacity", "0"); dotRel.setAttribute("opacity", "0"); dotVol.setAttribute("opacity", "0");
+    tip.style.display = "none";
+  }
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerleave", leave);
+}
+
+function maDevSvg(cand, view) {
+  const s = view.s;
+  const dates = s.dates, n = dates.length;
+  const L = 66, R = 72, T = 42, B = 32;
+  const plotW = VBW - L - R;
+  const p1H = 190, gap = 58, p2H = 190;
+  const y1 = T, y2 = y1 + p1H + gap, H = y2 + p2H + B;
+  const xFn = (i) => xScale(i, n, L, plotW);
+
+  const dom1 = padDomain(extent([s.close, s.ma60]), 0.10, 0.05);
+  const yFn1 = (v) => y1 + (1 - (v - dom1[0]) / (dom1[1] - dom1[0])) * p1H;
+  let out = `<svg viewBox="0 0 ${VBW} ${H}" role="img" aria-label="MA60偏离度与买卖信号">`;
+  out += `<text class="svg-title" x="${L}" y="${y1 - 16}">收盘价与 MA60（阴影 = 策略满仓区间；三角 = 收盘触发信号）</text>`;
+  out += gridAndTicks(y1, p1H, L, plotW, yFn1, dom1, 3);
+
+  // holding period shading
+  let inPos = false, start = 0;
+  for (let i = 0; i < n; i++) {
+    const held = Number(s.held[i]) > 0.5;
+    if (!inPos && held) { inPos = true; start = i; }
+    if (inPos && !held) {
+      const x0 = xFn(start), x1 = xFn(i - 1);
+      out += `<rect x="${x0.toFixed(2)}" y="${y1}" width="${Math.max(1, x1 - x0).toFixed(2)}" height="${p1H}" fill="#2e8b57" opacity="0.055"/>`;
+      inPos = false;
+    }
+  }
+  if (inPos) {
+    const x0 = xFn(start), x1 = xFn(n - 1);
+    out += `<rect x="${x0.toFixed(2)}" y="${y1}" width="${Math.max(1, x1 - x0).toFixed(2)}" height="${p1H}" fill="#2e8b57" opacity="0.055"/>`;
+  }
+
+  out += `<path d="${linePath(s.ma60, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#d68910" stroke-width="1.5"/>`;
+  out += `<path d="${linePath(s.close, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#163a5f" stroke-width="2"/>`;
+
+  // signal markers
+  for (let i = 0; i < n; i++) {
+    const px = xFn(i), py = yFn1(Number(s.close[i]));
+    if (s.signal[i] === "买入") {
+      out += `<path d="M${px.toFixed(2)},${(py - 8).toFixed(2)} L${(px + 7).toFixed(2)},${(py + 5).toFixed(2)} L${(px - 7).toFixed(2)},${(py + 5).toFixed(2)} Z" fill="#c0392b" stroke="#fff" stroke-width="1"/>`;
+      out += `<text class="svg-label" x="${px.toFixed(2)}" y="${(py - 13).toFixed(2)}" text-anchor="middle" fill="#c0392b">买</text>`;
+    } else if (s.signal[i] === "卖出") {
+      out += `<path d="M${px.toFixed(2)},${(py + 8).toFixed(2)} L${(px + 7).toFixed(2)},${(py - 5).toFixed(2)} L${(px - 7).toFixed(2)},${(py - 5).toFixed(2)} Z" fill="#1e8449" stroke="#fff" stroke-width="1"/>`;
+      out += `<text class="svg-label" x="${px.toFixed(2)}" y="${(py + 22).toFixed(2)}" text-anchor="middle" fill="#1e8449">卖</text>`;
+    }
+  }
+  const lastClose = s.close[n - 1];
+  if (lastClose !== null) {
+    const lx = xFn(n - 1), ly = yFn1(Number(lastClose));
+    out += `<circle id="madev-dot-close" cx="${lx}" cy="${ly}" r="4" fill="#163a5f" stroke="#fff" stroke-width="1.4" opacity="0"/>`;
+    out += latestLabel(lx, ly, fmtNum(lastClose, 3), "#163a5f");
+  }
+
+  // panel 2: deviation
+  const buyTh = Number(DATA.meta.rule.buy_dev_pct);
+  const sellTh = Number(DATA.meta.rule.sell_dev_pct);
+  const devMa10 = s.dev_ma10 || [];
+  const devMean = s.dev_mean || [];
+  const dom2 = padDomain(extent([s.dev, devMa10, s.dev_band_2sigma_upper, s.dev_band_2sigma_lower, [buyTh, sellTh, 0]]), 0.08, 4);
+  const yFn2 = (v) => y2 + (1 - (v - dom2[0]) / (dom2[1] - dom2[0])) * p2H;
+  out += `<text class="svg-title" x="${L}" y="${y2 - 16}">收盘价相对 MA60 偏离度（dev）与 10 日均线 · 252日 ±1σ/±2σ 通道</text>`;
+  out += gridAndTicks(y2, p2H, L, plotW, yFn2, dom2, 0);
+  const yBuy = yFn2(buyTh), ySell = yFn2(sellTh);
+  out += `<rect x="${L}" y="${yBuy.toFixed(2)}" width="${plotW}" height="${(y2 + p2H - yBuy).toFixed(2)}" fill="#c0392b" opacity="0.055"/>`;
+  out += `<rect x="${L}" y="${y2}" width="${plotW}" height="${Math.max(0, ySell - y2).toFixed(2)}" fill="#1e8449" opacity="0.065"/>`;
+  out += `<rect x="${L}" y="${ySell.toFixed(2)}" width="${plotW}" height="${Math.max(0, yBuy - ySell).toFixed(2)}" fill="#95a5a6" opacity="0.045"/>`;
+  // 252-day rolling deviation mean ±1σ / ±2σ channels
+  out += `<path d="${areaBetweenPath(s.dev_band_2sigma_upper || [], s.dev_band_2sigma_lower || [], xFn, yFn2, n)}" fill="#f0b75a" opacity="0.11"/>`;
+  out += `<path d="${areaBetweenPath(s.dev_band_upper || [], s.dev_band_lower || [], xFn, yFn2, n)}" fill="#5b8def" opacity="0.16"/>`;
+  out += `<path d="${linePath(s.dev_band_2sigma_upper || [], xFn, yFn2, L, plotW, n)}" fill="none" stroke="#d68910" stroke-width="1" stroke-dasharray="5 4" opacity="0.85"/>`;
+  out += `<path d="${linePath(s.dev_band_2sigma_lower || [], xFn, yFn2, L, plotW, n)}" fill="none" stroke="#d68910" stroke-width="1" stroke-dasharray="5 4" opacity="0.85"/>`;
+  out += `<path d="${linePath(s.dev_band_upper || [], xFn, yFn2, L, plotW, n)}" fill="none" stroke="#6c8ebf" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/>`;
+  out += `<path d="${linePath(s.dev_band_lower || [], xFn, yFn2, L, plotW, n)}" fill="none" stroke="#6c8ebf" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/>`;
+  out += `<path d="${linePath(devMean, xFn, yFn2, L, plotW, n)}" fill="none" stroke="#6c8ebf" stroke-width="1.1" stroke-dasharray="6 4" opacity="0.9"/>`;
+  out += `<line x1="${L}" y1="${yFn2(0).toFixed(2)}" x2="${L + plotW}" y2="${yFn2(0).toFixed(2)}" stroke="#8a8a8a" stroke-width="1" stroke-dasharray="6 4"/>`;
+  out += `<line x1="${L}" y1="${yBuy.toFixed(2)}" x2="${L + plotW}" y2="${yBuy.toFixed(2)}" stroke="#c0392b" stroke-width="1.2" stroke-dasharray="6 4"/>`;
+  out += `<line x1="${L}" y1="${ySell.toFixed(2)}" x2="${L + plotW}" y2="${ySell.toFixed(2)}" stroke="#1e8449" stroke-width="1.2" stroke-dasharray="6 4"/>`;
+  out += `<text class="svg-tick" x="${(L + 6).toFixed(2)}" y="${(yBuy - 5).toFixed(2)}">买入线 ${fmtPct(buyTh, 0, false)}</text>`;
+  out += `<text class="svg-tick" x="${(L + 6).toFixed(2)}" y="${(ySell - 5).toFixed(2)}">卖出线 ${fmtPct(sellTh, 0)}</text>`;
+  out += `<path d="${linePath(devMa10, xFn, yFn2, L, plotW, n)}" fill="none" stroke="#5b8def" stroke-width="1.35"/>`;
+  out += `<path d="${linePath(s.dev, xFn, yFn2, L, plotW, n)}" fill="none" stroke="#34495e" stroke-width="1.5"/>`;
+  const lastDev = s.dev[n - 1];
+  if (lastDev !== null) {
+    const lx = xFn(n - 1), ly = yFn2(Number(lastDev));
+    out += `<circle id="madev-dot-dev" cx="${lx}" cy="${ly}" r="4" fill="#34495e" stroke="#fff" stroke-width="1.4" opacity="0"/>`;
+    out += latestLabel(lx, ly, fmtPct(lastDev), "#34495e");
+  }
+
+  const tickIdxs = new Set();
+  for (let k = 0; k < 6; k++) tickIdxs.add(Math.round((n - 1) * k / 5));
+  for (const i of tickIdxs) {
+    const x = xFn(i);
+    out += `<line x1="${x.toFixed(2)}" y1="${y1}" x2="${x.toFixed(2)}" y2="${y1 + p1H}" stroke="#e9eef4" stroke-width="1"/>`;
+    out += `<line x1="${x.toFixed(2)}" y1="${y2}" x2="${x.toFixed(2)}" y2="${y2 + p2H}" stroke="#e9eef4" stroke-width="1"/>`;
+  }
+  out += xAxisLabels(dates, xFn, H, L, plotW, 6);
+  out += crosshairMarkup({ line: "madev-hline", hit: "madev-hit" }, L, y1, y2 + p2H, plotW);
+  out += `<line id="madev-cross" x1="0" y1="${y1}" x2="0" y2="${y2 + p2H}" stroke="#22364c" stroke-width="1" stroke-dasharray="4 3" opacity="0"/>`;
+  out += `</svg>`;
+  return out;
+}
+
+function attachMaDevHover(cand, view) {
+  const wrap = $("madev-chart");
+  const svg = wrap.querySelector("svg");
+  if (!svg) return;
+  const s = view.s, n = s.dates.length;
+  const L = 66, R = 72, T = 42, B = 32, plotW = VBW - L - R;
+  const p1H = 190, gap = 58, p2H = 190;
+  const y1 = T, y2 = y1 + p1H + gap, H = y2 + p2H + B;
+  const dom1 = padDomain(extent([s.close, s.ma60]), 0.10, 0.05);
+  const buyTh = Number(DATA.meta.rule.buy_dev_pct), sellTh = Number(DATA.meta.rule.sell_dev_pct);
+  const devMa10 = s.dev_ma10 || [];
+  const devMean = s.dev_mean || [];
+  const dom2 = padDomain(extent([s.dev, devMa10, s.dev_band_2sigma_upper, s.dev_band_2sigma_lower, [buyTh, sellTh, 0]]), 0.08, 4);
+  const yFn1 = (v) => y1 + (1 - (v - dom1[0]) / (dom1[1] - dom1[0])) * p1H;
+  const yFn2 = (v) => y2 + (1 - (v - dom2[0]) / (dom2[1] - dom2[0])) * p2H;
+  const xFn = (i) => xScale(i, n, L, plotW);
+  const cross = svg.querySelector("#madev-cross");
+  const dotC = svg.querySelector("#madev-dot-close");
+  const dotD = svg.querySelector("#madev-dot-dev");
+  const tip = $("tooltip");
+
+  function move(e) {
+    const rect = svg.getBoundingClientRect();
+    const vx = (e.clientX - rect.left) / rect.width * VBW;
+    let idx = Math.round((vx - L) / plotW * (n - 1));
+    idx = Math.max(0, Math.min(n - 1, idx));
+    const x = xFn(idx);
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("opacity", "1");
+    const cval = s.close[idx], dval = s.dev[idx];
+    if (cval !== null) { dotC.setAttribute("cx", x); dotC.setAttribute("cy", yFn1(Number(cval))); dotC.setAttribute("opacity", "1"); }
+    if (dval !== null) { dotD.setAttribute("cx", x); dotD.setAttribute("cy", yFn2(Number(dval))); dotD.setAttribute("opacity", "1"); }
+    const sig = s.signal[idx] ? `（${s.signal[idx]}信号）` : "";
+    const state = Number(s.target[idx]) >= 0.5 ? "满仓" : "空仓";
+    const rows = [
+      ["收盘价", fmtNum(cval, 3)],
+      ["MA60", fmtNum(s.ma60[idx], 3)],
+      ["偏离度", fmtPct(dval)],
+      ["偏离度 MA10", fmtPct(devMa10[idx])],
+      ["偏离度 252 日均值", fmtPct(devMean[idx])],
+      ["偏离度 ±1σ 通道", s.dev_band_upper[idx] === null || s.dev_band_upper[idx] === undefined ? "—" : `${fmtPct(s.dev_band_lower[idx])} ~ ${fmtPct(s.dev_band_upper[idx])}`],
+      ["偏离度 ±2σ 通道", s.dev_band_2sigma_upper[idx] === null || s.dev_band_2sigma_upper[idx] === undefined ? "—" : `${fmtPct(s.dev_band_2sigma_lower[idx])} ~ ${fmtPct(s.dev_band_2sigma_upper[idx])}`],
+      ["信号 / 目标", `${s.signal[idx] || "无"} · ${state}`],
+      ["实际持有（T+1 执行后）", Number(s.held[idx]) >= 0.5 ? "满仓" : "空仓"],
+    ];
+    tip.innerHTML = `<div class="tt-date">${esc(s.dates[idx])}${esc(sig)}</div>` + rows.map(([a, b]) => `<div class="tt-row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("");
+    tip.style.display = "block";
+    const px = Math.min(window.innerWidth - 315, e.clientX + 14);
+    const py = Math.min(window.innerHeight - 200, e.clientY + 14);
+    tip.style.left = `${Math.max(8, px)}px`;
+    tip.style.top = `${Math.max(8, py)}px`;
+  }
+  function leave() {
+    cross.setAttribute("opacity", "0");
+    dotC.setAttribute("opacity", "0"); dotD.setAttribute("opacity", "0");
+    tip.style.display = "none";
+  }
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerleave", leave);
+}
+
+function renderAll() {
+  renderSelector();
+  renderMeta();
+  renderRatio();
+  renderMaDev();
+}
+
+document.addEventListener("keydown", (e) => {
+  const idx = Number(e.key) - 1;
+  if (Number.isInteger(idx) && idx >= 0 && idx < CANDIDATE_ORDER.length) {
+    const code = CANDIDATE_ORDER[idx];
+    if (code && code !== selected) {
+      selected = code;
+      if (rangeState.ratio.preset === "custom") rangeState.ratio.preset = "1y";
+      if (rangeState.madev.preset === "custom") rangeState.madev.preset = "1y";
+      renderAll();
+    }
+  }
+});
+bindTimebar("ratio", renderRatio);
+bindTimebar("madev", renderMaDev);
+renderAll();
+</script>
+</body>
+</html>
