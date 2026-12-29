@@ -151,6 +151,9 @@ def _ma_dev_payload(cand: dict[str, Any]) -> dict[str, Any]:
     dev_band_2sigma_lower = dev_mean - 2.0 * dev_std
     series = {
         "dates": [_date_text(d) for d in display["date"]],
+        "open": _series(display["open"].to_numpy(), 4),
+        "high": _series(display["high"].to_numpy(), 4),
+        "low": _series(display["low"].to_numpy(), 4),
         "close": _series(display["close"].to_numpy(), 4),
         "ma60": _series(display["ma60"].to_numpy(), 4),
         "dev": _series(dev_pct.to_numpy(), 3),

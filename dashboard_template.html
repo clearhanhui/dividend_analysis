@@ -225,6 +225,8 @@
           <span class="legend-item"><span class="swatch block" style="background:rgba(91,141,239,.22)"></span>±1σ 通道</span>
           <span class="legend-item"><span class="swatch block" style="background:rgba(240,183,90,.22)"></span>±2σ 通道</span>
           <span class="legend-item"><span class="swatch dash" style="border-color:#3867d6"></span>通道边界</span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(192,57,43,.85)"></span>K线（红涨绿跌）</span>
+          <span class="legend-item"><span class="swatch" style="border-color:#d68910"></span>MA60</span>
         </div>
       </div>
       <div class="timebar">
@@ -282,11 +284,11 @@
     <div class="panel">
       <div class="panel-head">
         <div>
-          <div class="panel-title">价格 / MA60 与偏离度（T 日收盘出信号，T+1 开盘执行）</div>
+          <div class="panel-title">K线 / MA60 与偏离度（T 日收盘出信号，T+1 开盘执行）</div>
           <div class="panel-note" id="madev-panel-note"></div>
         </div>
         <div class="legend">
-          <span class="legend-item"><span class="swatch" style="border-color:#163a5f"></span>收盘价</span>
+          <span class="legend-item"><span class="swatch block" style="background:rgba(192,57,43,.85)"></span>K线（红涨绿跌）</span>
           <span class="legend-item"><span class="swatch" style="border-color:#d68910"></span>MA60</span>
           <span class="legend-item"><span class="swatch" style="border-color:#5b8def"></span>偏离度 MA10</span>
           <span class="legend-item"><span class="swatch block" style="background:rgba(192,57,43,.75)"></span>买入信号（收盘）</span>
@@ -598,6 +600,23 @@ function linePath(arr, xFn, yFn, L, plotW, n) {
   }
   return d.trim();
 }
+function candleMarkup(openArr, highArr, lowArr, closeArr, xFn, yFn, n, plotW) {
+  const bw = Math.max(0.65, Math.min(8, plotW / Math.max(1, n) * 0.68));
+  const wickW = Math.max(0.55, Math.min(1.2, bw * 0.32));
+  let out = "";
+  for (let i = 0; i < n; i++) {
+    const o = Number(openArr[i]), h = Number(highArr[i]), l = Number(lowArr[i]), c = Number(closeArr[i]);
+    if (![o, h, l, c].every(Number.isFinite)) continue;
+    const x = xFn(i);
+    const up = c >= o;
+    const color = up ? "#c0392b" : "#1e8449";
+    const yH = yFn(h), yL = yFn(l), yO = yFn(o), yC = yFn(c);
+    const top = Math.min(yO, yC), bot = Math.max(yO, yC);
+    out += `<line x1="${x.toFixed(2)}" y1="${yH.toFixed(2)}" x2="${x.toFixed(2)}" y2="${yL.toFixed(2)}" stroke="${color}" stroke-width="${wickW.toFixed(2)}" opacity="0.9"/>`;
+    out += `<rect x="${(x - bw / 2).toFixed(2)}" y="${top.toFixed(2)}" width="${bw.toFixed(2)}" height="${Math.max(0.8, bot - top).toFixed(2)}" fill="${color}" opacity="${up ? 0.9 : 0.85}"/>`;
+  }
+  return out;
+}
 function areaBetweenPath(upper, lower, xFn, yFn, n) {
   let d = "", open = false;
   for (let i = 0; i < n; i++) {
@@ -674,8 +693,18 @@ function getRatioView(cand) {
   const base = Number(full.ratio[range.start]);
   const scale = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Number(v) / base;
   const cut = (arr, doScale = false) => arr.slice(range.start, range.end + 1).map((v) => doScale ? scale(v) : v);
+  const dates = allDates.slice(range.start, range.end + 1);
+  const md = cand.ma_dev.series;
+  const mdIdx = new Map(md.dates.map((d, i) => [d, i]));
+  const kline = { open: [], high: [], low: [], close: [], ma60: [] };
+  for (const d of dates) {
+    const j = mdIdx.get(d);
+    for (const key of ["open", "high", "low", "close", "ma60"]) {
+      kline[key].push(j === undefined ? null : md[key][j]);
+    }
+  }
   const s = {
-    dates: allDates.slice(range.start, range.end + 1),
+    dates,
     ratio: cut(full.ratio, true),
     [maKey]: cut(full[maKey], true),
     band_mean: cut(full.band_mean, true),
@@ -686,6 +715,7 @@ function getRatioView(cand) {
     rel20: cut(full.rel20, false),
     rel60: cut(full.rel60, false),
     vol60: cut(full.vol60, false),
+    kline,
   };
   return { s, range, allDates, maWindow, maKey };
 }
@@ -695,7 +725,7 @@ function getMaDevView(cand) {
   const allDates = full.dates, nAll = allDates.length;
   const range = resolveRange(rangeState.madev, nAll);
   const s = { dates: allDates.slice(range.start, range.end + 1) };
-  for (const key of ["close", "ma60", "dev", "dev_ma10", "dev_mean", "dev_band_upper", "dev_band_lower", "dev_band_2sigma_upper", "dev_band_2sigma_lower", "target", "held", "signal"]) {
+  for (const key of ["open", "high", "low", "close", "ma60", "dev", "dev_ma10", "dev_mean", "dev_band_upper", "dev_band_lower", "dev_band_2sigma_upper", "dev_band_2sigma_lower", "target", "held", "signal"]) {
     s[key] = full[key].slice(range.start, range.end + 1);
   }
   return { s, range, allDates };
@@ -706,9 +736,9 @@ function ratioSvg(cand, view) {
   const dates = s.dates, n = dates.length;
   const L = 66, R = 72, T = 42, B = 32;
   const plotW = VBW - L - R;
-  const p1H = 160, gap = 52, p2H = 160, p3H = 150;
-  const y1 = T, y2 = y1 + p1H + gap, y3 = y2 + p2H + gap;
-  const H = y3 + p3H + B;
+  const p1H = 160, gap = 52, p2H = 160, p3H = 150, p4H = 170;
+  const y1 = T, y2 = y1 + p1H + gap, y3 = y2 + p2H + gap, y4 = y3 + p3H + gap;
+  const H = y4 + p4H + B;
   const xFn = (i) => xScale(i, n, L, plotW);
   const maArr = s[view.maKey] || [];
 
@@ -782,18 +812,34 @@ function ratioSvg(cand, view) {
     out += latestLabel(lx, ly, fmtPct(lastVol, 1, false), "#7d3c98");
   }
 
+  // Panel 4: dividend ETF K-line + MA60
+  const k = s.kline;
+  const dom4 = padDomain(extent([k.high, k.low, k.ma60]), 0.08, 0.05);
+  const yFn4 = (v) => y4 + (1 - (v - dom4[0]) / (dom4[1] - dom4[0])) * p4H;
+  out += `<text class="svg-title" x="${L}" y="${y4 - 16}">红利 ETF 价格 K 线（红涨绿跌）与 MA60</text>`;
+  out += gridAndTicks(y4, p4H, L, plotW, yFn4, dom4, 3);
+  out += candleMarkup(k.open, k.high, k.low, k.close, xFn, yFn4, n, plotW);
+  out += `<path d="${linePath(k.ma60, xFn, yFn4, L, plotW, n)}" fill="none" stroke="#d68910" stroke-width="1.5"/>`;
+  const lastKClose = k.close[n - 1];
+  if (lastKClose !== null && lastKClose !== undefined) {
+    const lx = xFn(n - 1), ly = yFn4(Number(lastKClose));
+    out += `<circle id="ratio-dot-k" cx="${lx}" cy="${ly}" r="4" fill="#163a5f" stroke="#fff" stroke-width="1.4" opacity="0"/>`;
+    out += latestLabel(lx, ly, fmtNum(lastKClose, 3), "#163a5f");
+  }
+
   // vertical x grid lines across panels
   const tickIdxs = new Set();
-  for (let k = 0; k < 6; k++) tickIdxs.add(Math.round((n - 1) * k / 5));
+  for (let kk = 0; kk < 6; kk++) tickIdxs.add(Math.round((n - 1) * kk / 5));
   for (const i of tickIdxs) {
     const x = xFn(i);
     out += `<line x1="${x.toFixed(2)}" y1="${y1}" x2="${x.toFixed(2)}" y2="${y1 + p1H}" stroke="#e9eef4" stroke-width="1"/>`;
     out += `<line x1="${x.toFixed(2)}" y1="${y2}" x2="${x.toFixed(2)}" y2="${y2 + p2H}" stroke="#e9eef4" stroke-width="1"/>`;
     out += `<line x1="${x.toFixed(2)}" y1="${y3}" x2="${x.toFixed(2)}" y2="${y3 + p3H}" stroke="#e9eef4" stroke-width="1"/>`;
+    out += `<line x1="${x.toFixed(2)}" y1="${y4}" x2="${x.toFixed(2)}" y2="${y4 + p4H}" stroke="#e9eef4" stroke-width="1"/>`;
   }
   out += xAxisLabels(dates, xFn, H, L, plotW, 6);
-  out += crosshairMarkup({ line: "ratio-hline", hit: "ratio-hit" }, L, y1, y3 + p3H, plotW);
-  out += `<line id="ratio-cross" x1="0" y1="${y1}" x2="0" y2="${y3 + p3H}" stroke="#22364c" stroke-width="1" stroke-dasharray="4 3" opacity="0"/>`;
+  out += crosshairMarkup({ line: "ratio-hline", hit: "ratio-hit" }, L, y1, y4 + p4H, plotW);
+  out += `<line id="ratio-cross" x1="0" y1="${y1}" x2="0" y2="${y4 + p4H}" stroke="#22364c" stroke-width="1" stroke-dasharray="4 3" opacity="0"/>`;
   out += `</svg>`;
   return out;
 }
@@ -811,21 +857,25 @@ function attachRatioHover(cand, view) {
   if (!svg) return;
   const s = view.s, n = s.dates.length;
   const L = 66, R = 72, T = 42, B = 32, plotW = VBW - L - R;
-  const p1H = 160, gap = 52, p2H = 160, p3H = 150;
-  const y1 = T, y2 = y1 + p1H + gap, y3 = y2 + p2H + gap, H = y3 + p3H + B;
+  const p1H = 160, gap = 52, p2H = 160, p3H = 150, p4H = 170;
+  const y1 = T, y2 = y1 + p1H + gap, y3 = y2 + p2H + gap, y4 = y3 + p3H + gap, H = y4 + p4H + B;
   const maWindow = view.maWindow;
   const maArr = s[view.maKey] || [];
   const dom1 = padDomain(extent([s.ratio, maArr, s.band_2sigma_upper, s.band_2sigma_lower]), 0.05, 0.02);
   const dom2 = padDomain(extent([s.rel20, s.rel60, [0]]), 0.10, 4);
   const dom3 = volDomain(s.vol60, 0.08, 5);
+  const k = s.kline;
+  const dom4 = padDomain(extent([k.high, k.low, k.ma60]), 0.08, 0.05);
   const yFn1 = (v) => y1 + (1 - (v - dom1[0]) / (dom1[1] - dom1[0])) * p1H;
   const yFn2 = (v) => y2 + (1 - (v - dom2[0]) / (dom2[1] - dom2[0])) * p2H;
   const yFn3 = (v) => y3 + (1 - (v - dom3[0]) / (dom3[1] - dom3[0])) * p3H;
+  const yFn4 = (v) => y4 + (1 - (v - dom4[0]) / (dom4[1] - dom4[0])) * p4H;
   const xFn = (i) => xScale(i, n, L, plotW);
   const cross = svg.querySelector("#ratio-cross");
   const dotR = svg.querySelector("#ratio-dot-ratio");
   const dotRel = svg.querySelector("#ratio-dot-rel");
   const dotVol = svg.querySelector("#ratio-dot-vol");
+  const dotK = svg.querySelector("#ratio-dot-k");
   const tip = $("tooltip");
 
   function move(e) {
@@ -836,9 +886,11 @@ function attachRatioHover(cand, view) {
     const x = xFn(idx);
     cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("opacity", "1");
     const rv = s.ratio[idx], relv = s.rel60[idx], volv = s.vol60[idx];
+    const kc = k.close[idx];
     if (rv !== null) { dotR.setAttribute("cx", x); dotR.setAttribute("cy", yFn1(Number(rv))); dotR.setAttribute("opacity", "1"); }
     if (relv !== null) { dotRel.setAttribute("cx", x); dotRel.setAttribute("cy", yFn2(Number(relv))); dotRel.setAttribute("opacity", "1"); }
     if (volv !== null) { dotVol.setAttribute("cx", x); dotVol.setAttribute("cy", yFn3(Number(volv))); dotVol.setAttribute("opacity", "1"); }
+    if (kc !== null && kc !== undefined) { dotK.setAttribute("cx", x); dotK.setAttribute("cy", yFn4(Number(kc))); dotK.setAttribute("opacity", "1"); }
     const rows = [
       ["强弱比值（红利 / 标普）", fmtNum(rv, 3)],
       [`MA${maWindow}`, fmtNum(maArr[idx], 3)],
@@ -846,17 +898,20 @@ function attachRatioHover(cand, view) {
       ["±2σ 通道", `${fmtNum(s.band_2sigma_lower[idx], 3)} ~ ${fmtNum(s.band_2sigma_upper[idx], 3)}`],
       ["20日 / 60日收益差", `${fmtPP(s.rel20[idx])} / ${fmtPP(s.rel60[idx])}`],
       ["60日年化相对波动", fmtPct(s.vol60[idx], 2, false)],
+      ["K线 开盘 / 最高 / 最低 / 收盘", `${fmtNum(k.open[idx], 3)} / ${fmtNum(k.high[idx], 3)} / ${fmtNum(k.low[idx], 3)} / ${fmtNum(kc, 3)}`],
+      ["MA60", fmtNum(k.ma60[idx], 3)],
     ];
     tip.innerHTML = `<div class="tt-date">${esc(s.dates[idx])}</div>` + rows.map(([a, b]) => `<div class="tt-row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("");
     tip.style.display = "block";
-    const px = Math.min(window.innerWidth - 315, e.clientX + 14);
-    const py = Math.min(window.innerHeight - 200, e.clientY + 14);
+    const tw = tip.offsetWidth || 290, th = tip.offsetHeight || 220;
+    const px = Math.min(window.innerWidth - tw - 16, e.clientX + 14);
+    const py = Math.min(window.innerHeight - th - 12, e.clientY + 14);
     tip.style.left = `${Math.max(8, px)}px`;
     tip.style.top = `${Math.max(8, py)}px`;
   }
   function leave() {
     cross.setAttribute("opacity", "0");
-    dotR.setAttribute("opacity", "0"); dotRel.setAttribute("opacity", "0"); dotVol.setAttribute("opacity", "0");
+    dotR.setAttribute("opacity", "0"); dotRel.setAttribute("opacity", "0"); dotVol.setAttribute("opacity", "0"); dotK.setAttribute("opacity", "0");
     tip.style.display = "none";
   }
   svg.addEventListener("pointermove", move);
@@ -872,10 +927,10 @@ function maDevSvg(cand, view) {
   const y1 = T, y2 = y1 + p1H + gap, H = y2 + p2H + B;
   const xFn = (i) => xScale(i, n, L, plotW);
 
-  const dom1 = padDomain(extent([s.close, s.ma60]), 0.10, 0.05);
+  const dom1 = padDomain(extent([s.high, s.low, s.ma60]), 0.08, 0.05);
   const yFn1 = (v) => y1 + (1 - (v - dom1[0]) / (dom1[1] - dom1[0])) * p1H;
   let out = `<svg viewBox="0 0 ${VBW} ${H}" role="img" aria-label="MA60偏离度与买卖信号">`;
-  out += `<text class="svg-title" x="${L}" y="${y1 - 16}">收盘价与 MA60（阴影 = 策略满仓区间；三角 = 收盘触发信号）</text>`;
+  out += `<text class="svg-title" x="${L}" y="${y1 - 16}">K线（红涨绿跌）与 MA60（阴影 = 策略满仓区间；三角 = 收盘触发信号）</text>`;
   out += gridAndTicks(y1, p1H, L, plotW, yFn1, dom1, 3);
 
   // holding period shading
@@ -895,7 +950,7 @@ function maDevSvg(cand, view) {
   }
 
   out += `<path d="${linePath(s.ma60, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#d68910" stroke-width="1.5"/>`;
-  out += `<path d="${linePath(s.close, xFn, yFn1, L, plotW, n)}" fill="none" stroke="#163a5f" stroke-width="2"/>`;
+  out += candleMarkup(s.open, s.high, s.low, s.close, xFn, yFn1, n, plotW);
 
   // signal markers
   for (let i = 0; i < n; i++) {
@@ -972,7 +1027,7 @@ function attachMaDevHover(cand, view) {
   const L = 66, R = 72, T = 42, B = 32, plotW = VBW - L - R;
   const p1H = 190, gap = 58, p2H = 190;
   const y1 = T, y2 = y1 + p1H + gap, H = y2 + p2H + B;
-  const dom1 = padDomain(extent([s.close, s.ma60]), 0.10, 0.05);
+  const dom1 = padDomain(extent([s.high, s.low, s.ma60]), 0.08, 0.05);
   const buyTh = Number(DATA.meta.rule.buy_dev_pct), sellTh = Number(DATA.meta.rule.sell_dev_pct);
   const devMa10 = s.dev_ma10 || [];
   const devMean = s.dev_mean || [];
@@ -998,6 +1053,7 @@ function attachMaDevHover(cand, view) {
     const sig = s.signal[idx] ? `（${s.signal[idx]}信号）` : "";
     const state = Number(s.target[idx]) >= 0.5 ? "满仓" : "空仓";
     const rows = [
+      ["开盘 / 最高 / 最低", `${fmtNum(s.open[idx], 3)} / ${fmtNum(s.high[idx], 3)} / ${fmtNum(s.low[idx], 3)}`],
       ["收盘价", fmtNum(cval, 3)],
       ["MA60", fmtNum(s.ma60[idx], 3)],
       ["偏离度", fmtPct(dval)],
@@ -1010,8 +1066,9 @@ function attachMaDevHover(cand, view) {
     ];
     tip.innerHTML = `<div class="tt-date">${esc(s.dates[idx])}${esc(sig)}</div>` + rows.map(([a, b]) => `<div class="tt-row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("");
     tip.style.display = "block";
-    const px = Math.min(window.innerWidth - 315, e.clientX + 14);
-    const py = Math.min(window.innerHeight - 200, e.clientY + 14);
+    const tw = tip.offsetWidth || 290, th = tip.offsetHeight || 260;
+    const px = Math.min(window.innerWidth - tw - 16, e.clientX + 14);
+    const py = Math.min(window.innerHeight - th - 12, e.clientY + 14);
     tip.style.left = `${Math.max(8, px)}px`;
     tip.style.top = `${Math.max(8, py)}px`;
   }
